@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>Sticker Audio Maker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#f8fafc;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:620px;margin:auto;padding:24px 16px 48px}.brand{font-size:13px;color:#93c5fd;letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:30px;margin:8px 0}p{color:#cbd5e1;line-height:1.5}.card{background:#111c30;border:1px solid #26364f;border-radius:18px;padding:18px;margin:18px 0}
+label{display:block;font-weight:650;margin:14px 0 7px}input{width:100%;padding:13px;border:1px solid #40516c;border-radius:10px;background:#0b1220;color:white;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hint{font-size:13px;color:#9fb0c7}
+button{width:100%;border:0;border-radius:12px;padding:15px;background:#38bdf8;color:#082f49;font-weight:800;font-size:16px;margin-top:18px}
+button:disabled{opacity:.5}.status{white-space:pre-wrap;font-size:14px;margin-top:12px;color:#bae6fd}
+.notice{background:#2b2111;border:1px solid #76551d;color:#fde68a;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}
+video{width:100%;border-radius:12px;margin-top:12px;background:#000}
+</style></head>
+<body><main>
+<div class="brand">Herramienta personal</div><h1>Sticker Audio Maker</h1>
+<p>Uní un fragmento de tu video con un fragmento de audio de YouTube y prepará un clip cuadrado para compartir.</p>
+<div class="notice">Esta versión exporta un video MP4 con sonido. No crea directamente el sticker nativo con el icono de audio de WhatsApp: ese formato no está disponible mediante una API pública para esta aplicación.</div>
+<form id="form" class="card">
+<label for="video">1. Elegí un video de tu iPhone</label><input id="video" name="video" type="file" accept="video/*" required>
+<label for="url">2. Pegá el enlace de YouTube</label><input id="url" name="youtube_url" type="url" placeholder="https://www.youtube.com/watch?v=..." required>
+<p class="hint">Usá únicamente audio que tengas derecho a descargar y reutilizar. El servidor necesita acceso a YouTube.</p>
+<label>3. Elegí el fragmento del video (segundos)</label>
+<div class="row"><div><label class="hint" for="vs">Desde</label><input id="vs" name="video_start" type="number" min="0" step=".1" value="0"></div><div><label class="hint" for="ve">Hasta</label><input id="ve" name="video_end" type="number" min=".1" step=".1" value="5"></div></div>
+<label>4. Elegí el fragmento del audio (segundos)</label>
+<div class="row"><div><label class="hint" for="as">Desde</label><input id="as" name="audio_start" type="number" min="0" step=".1" value="0"></div><div><label class="hint" for="ae">Hasta</label><input id="ae" name="audio_end" type="number" min=".1" step=".1" value="5"></div></div>
+<p class="hint">Máximo 30 segundos en esta primera versión. Para stickers con sonido, conviene probar primero con clips de hasta 5 segundos.</p>
+<button id="submit" type="submit">Crear video con audio</button><div id="status" class="status" role="status"></div>
+</form>
+<div class="card"><strong>Vista previa del video elegido</strong><video id="preview" controls playsinline></video></div>
+</main>
+<script>
+const file=document.querySelector('#video'), preview=document.querySelector('#preview'), form=document.querySelector('#form'), status=document.querySelector('#status'), btn=document.querySelector('#submit');
+let previewUrl;
+file.addEventListener('change',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);if(file.files[0]){previewUrl=URL.createObjectURL(file.files[0]);preview.src=previewUrl;}});
+form.addEventListener('submit',async e=>{
+ e.preventDefault(); status.textContent='Procesando… puede tardar un poco.';btn.disabled=true;
+ try{
+  const data=new FormData(form);
+  const response=await fetch('/create',{method:'POST',body:data});
+  if(!response.ok){const err=await response.json().catch(()=>({detail:'Error del servidor'}));throw new Error(err.detail||'No se pudo crear el archivo.');}
+  const blob=await response.blob(), url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url;a.download='sticker-con-audio.mp4';document.body.appendChild(a);a.click();a.remove();
+  status.textContent='¡Listo! Se descargó el MP4. Abrilo y compartilo por WhatsApp.';
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(err){status.textContent='Error: '+err.message;}
+ finally{btn.disabled=false;}
+});
+</script></body></html>
