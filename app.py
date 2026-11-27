@@ -53,13 +53,18 @@ async def create(
 
         output = job / "resultado.mp4"
         duration = min(video_end - video_start, audio_end - audio_start)
+        video_filter = (
+            f"trim=start={video_start:.3f}:duration={duration:.3f},setpts=PTS-STARTPTS,"
+            "scale=512:512:force_original_aspect_ratio=decrease,"
+            "pad=512:512:(ow-iw)/2:(oh-ih)/2,fps=15"
+        )
+        audio_filter = (
+            f"atrim=start={audio_start:.3f}:duration={duration:.3f},asetpts=PTS-STARTPTS"
+        )
         run([
-            "ffmpeg", "-y",
-            "-ss", str(video_start), "-i", str(video_path),
-            "-ss", str(audio_start), "-i", str(audio_files[0]),
-            "-t", str(duration),
-            "-map", "0:v:0", "-map", "1:a:0",
-            "-vf", "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2,fps=15",
+            "ffmpeg", "-y", "-i", str(video_path), "-i", str(audio_files[0]),
+            "-filter_complex", f"[0:v]{video_filter}[v];[1:a]{audio_filter}[a]",
+            "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k", "-shortest",
             "-movflags", "+faststart", str(output)
